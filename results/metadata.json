@@ -1,0 +1,17 @@
+{
+  "versions": {
+    "python": "3.12.10",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.10.0",
+    "statsmodels": "0.15.0"
+  },
+  "audit_completed": true,
+  "study_completed": true,
+  "study_config": {
+    "replicates": 500,
+    "n_boot": 2000,
+    "base_seed": 202600,
+    "runtime_seconds": 116.41370650000317
+  }
+}
