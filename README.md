@@ -1,5 +1,28 @@
 # covcheck
 
+**In plain English:** A covariance matrix measures how multiple variables—like stock returns or sensor readings—move together, and it sits at the core of portfolio optimization, risk modeling, and dimensionality reduction. When you have many variables relative to the number of observations, the raw sample covariance is noisy and unstable, so practitioners rely on "shrinkage" estimators in libraries like `scikit-learn` and `statsmodels` to clean it up. Because those estimators involve tricky ratios and matrix projections, edge cases like whitened inputs, heavy-tailed data, or extreme scales can quietly produce invalid or distorted matrices without raising a warning.
+
+`covcheck` builds exact arbitrary-precision rational references and independent spectral estimators to audit Python covariance libraries (`scikit-learn`, `statsmodels`, `scipy`, `numpy`) across both ordinary and stress regimes:
+- **Accurate on standard data, broken on whitened inputs:** On well-scaled, non-isotropic data, `scikit-learn`'s `empirical_covariance`, `ledoit_wolf`, `ShrunkCovariance`, and `oas` match exact rational references to within $10^{-15}$. Yet on ordinary PCA-whitened Gaussian data ($S = I_{10}$), `sklearn.covariance.oas` returns negative shrinkage ($\sim -10^{15}$) in **39.0%** of trials and an invalid non-PSD matrix (`min_eig < 0`) in **29.5%** of trials with zero warnings.
+- **Silent scale and formula traps:** At extreme small scales (`1e-100`), `ledoit_wolf` silently collapses to zero shrinkage; omitting `-2/p` from Chen et al. (2010) Eq. 23 inflates `oas` shrinkage by **+69.9%** at $p = 2$, making it worse than raw sample covariance; and `statsmodels.cov_nearest` produces ~**500×** larger Frobenius distortion than exact Higham projection on heteroskedastic matrices.
+- **Heavy tails and factor spikes:** Under Student-$t_3$ tails, `ledoit_wolf` tracks the oracle (**86.3%** vs. **12.0%** PRIAL for `oas`), while analytical nonlinear shrinkage (Ledoit & Wolf, 2020) preserves multi-factor spikes and outperforms linear shrinkage on minimum-variance portfolio risk.
+
+<details>
+<summary>Key terms (plain English)</summary>
+
+- **Covariance matrix:** A square table recording each variable's variance along the diagonal and how every pair of variables moves together off the diagonal.
+- **Positive semi-definite (PSD):** A mathematical requirement for any valid covariance matrix ensuring that no portfolio or linear combination of variables can have a negative variance (i.e., all eigenvalues are $\ge 0$).
+- **Shrinkage (Ledoit-Wolf / OAS):** Blending a noisy sample covariance matrix toward a simpler target (like a scaled identity matrix) to reduce estimation error when there are many variables.
+- **PCA-whitened data:** Data transformed so that all variables are uncorrelated and have unit variance—meaning the exact sample covariance is the identity matrix.
+- **Eigenvalue spectrum & condition number ($\kappa$):** The spread of variances along a dataset's principal directions; a large condition number means some directions have vastly more variance than others, making matrix inversions numerically fragile.
+- **Global Minimum Variance (GMV) portfolio:** The asset weights that minimize total portfolio variance given a covariance estimate—a standard downstream test of covariance quality.
+
+</details>
+
+---
+
+## Technical Overview
+
 > Numbers reported by statistical software and ML libraries are rarely checked against an exact or independent reference. `covcheck` builds arbitrary-precision rational (`fractions.Fraction`) references and independent spectral estimators, audits Python covariance libraries across normal and adversarial regimes, measures every gap with bootstrap confidence intervals, and reports null/accurate results alongside real defects.
 
 ## What This Project Audits
